@@ -1,5 +1,7 @@
 # par_tui – Arch Linux Update Manager
 
+[![Release](https://github.com/ry2x/par_tui/actions/workflows/release.yml/badge.svg)](https://github.com/ry2x/par_tui/releases) [![CI](https://github.com/ry2x/par_tui/actions/workflows/ci.yml/badge.svg)](https://github.com/ry2x/par_tui/actions/workflows/ci.yml)
+
 A TUI wrapper for safe Arch Linux system updates with selective package exclusion.
 
 ## Features
@@ -21,6 +23,30 @@ A TUI wrapper for safe Arch Linux system updates with selective package exclusio
 
 ## Install / Build
 
+### Arch Linux (AUR)
+
+Install either the prebuilt binary ([`par_tui-bin`](https://aur.archlinux.org/packages/par_tui-bin))
+or the source package ([`par_tui`](https://aur.archlinux.org/packages/par_tui)):
+
+```bash
+paru -S par_tui-bin   # Prebuilt binary
+```
+
+```bash
+paru -S par_tui       # Build from source
+```
+
+### GitHub Releases
+
+Download the Linux x86-64 `par_tui` binary from [GitHub Releases](https://github.com/ry2x/par_tui/releases)
+and install it into a directory on your `PATH`:
+
+```bash
+install -Dm755 ./par_tui "$HOME/.local/bin/par_tui"
+```
+
+### Build from source
+
 ```bash
 # Clone
 git clone https://github.com/ry2x/par_tui.git
@@ -30,13 +56,10 @@ cd par_tui
 cargo run
 
 # Build release
-cargo build --release
+cargo build --release --locked
 
 # Install manually
 sudo install -Dm755 target/release/par_tui /usr/bin/par_tui
-
-# For Arch Linux, this project has PKGBUILD
-makepkg -si
 ```
 
 ## Usage
@@ -68,7 +91,7 @@ The app will:
 
 ## Configuration
 
-Config file: `~/.config/par_tui/config.toml`
+Config file: `~/.config/partui/config.toml` (or `$XDG_CONFIG_HOME/partui/config.toml`)
 
 ```toml
 [exclude]
