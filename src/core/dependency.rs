@@ -127,7 +127,7 @@ mod tests {
 
         let conflicts = detect_conflicts(&packages, &ignored, |_| Vec::new());
 
-        assert!(conflicts.is_empty());
+        assert_eq!(conflicts, Vec::new());
     }
 
     #[test]
@@ -169,7 +169,7 @@ mod tests {
 
         let conflicts = detect_conflicts(&packages, &ignored, get_deps);
 
-        assert!(conflicts.is_empty());
+        assert_eq!(conflicts, Vec::new());
     }
 
     #[test]
@@ -249,7 +249,7 @@ mod tests {
 
         assert!(result.is_ok());
         if let Ok(conflicts) = result {
-            assert!(conflicts.is_empty());
+            assert_eq!(conflicts, Vec::new());
         }
     }
 }

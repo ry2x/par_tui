@@ -85,10 +85,20 @@ fn main() {
 
                 match event {
                     UIEvent::UpdateEntireSystem => {
-                        handle_update(&mut final_state, all_packages, &config, UpdateMode::EntireSystem);
+                        handle_update(
+                            &mut final_state,
+                            all_packages,
+                            &config,
+                            UpdateMode::EntireSystem,
+                        );
                     },
                     UIEvent::UpdateOfficialOnly => {
-                        handle_update(&mut final_state, all_packages, &config, UpdateMode::OfficialOnly);
+                        handle_update(
+                            &mut final_state,
+                            all_packages,
+                            &config,
+                            UpdateMode::OfficialOnly,
+                        );
                     },
                     UIEvent::Quit => {},
                     UIEvent::Reload => {
@@ -113,7 +123,7 @@ fn save_config_if_changed(
     config: &models::config::Config,
     final_state: &ui::app::AppState,
 ) {
-    let new_permanent = final_state.get_permanent_excludes();
+    let new_permanent = final_state.merge_permanent_excludes(&config.exclude.permanent);
     if new_permanent != config.exclude.permanent {
         let mut updated_config = config.clone();
         updated_config.exclude.permanent = new_permanent;

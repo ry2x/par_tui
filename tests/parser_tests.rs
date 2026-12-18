@@ -56,7 +56,7 @@ Version         : 1.0.0-1
 Required By     : None
 ";
     let deps = pacman::parse_required_by(output);
-    assert!(deps.is_empty());
+    assert_eq!(deps, Vec::<String>::new());
 }
 
 #[test]
@@ -87,5 +87,5 @@ fn test_parse_required_by_not_found() {
 Version         : 1.0.0-1
 ";
     let deps = pacman::parse_required_by(output);
-    assert!(deps.is_empty());
+    assert_eq!(deps, Vec::<String>::new());
 }

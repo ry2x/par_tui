@@ -372,13 +372,13 @@ fn test_reverse_deps_cache_error_handling() {
     // Fetch error: not cached
     let (deps1, err1) =
         state.get_or_fetch_required_by("nonexistent", || Err("Package not found".to_string()));
-    assert!(deps1.is_empty());
+    assert_eq!(deps1, Vec::<String>::new());
     assert_eq!(err1, Some("Package not found".to_string()));
 
     // Error result is not cached: fetch called again
     let (deps2, err2) =
         state.get_or_fetch_required_by("nonexistent", || Err("Still not found".to_string()));
-    assert!(deps2.is_empty());
+    assert_eq!(deps2, Vec::<String>::new());
     assert_eq!(err2, Some("Still not found".to_string()));
 }
 
@@ -404,4 +404,45 @@ fn test_is_ready_states() {
     // Error state (not ready)
     state.loading_state = LoadingState::Error("test".to_string());
     assert!(!state.is_ready());
+}
+
+#[test]
+fn test_merge_permanent_excludes_preserves_unlisted_packages() {
+    let existing = vec![
+        "kernel-custom".to_string(),
+        "pkg1".to_string(),
+        "driver-git".to_string(),
+    ];
+    let packages = vec![
+        make_test_package("pkg1", PackageRepository::Official),
+        make_test_package("pkg2", PackageRepository::Aur),
+    ];
+
+    let mut state = AppState::new(packages, &existing);
+
+    // No changes in TUI: all existing exclusions must be preserved in order
+    assert_eq!(state.merge_permanent_excludes(&existing), existing);
+
+    // Un-exclude pkg1 and permanently exclude pkg2
+    state.toggle_permanent_ignore(); // cursor 0 = pkg1 -> off
+    state.move_cursor_down();
+    state.toggle_permanent_ignore(); // cursor 1 = pkg2 -> on
+
+    assert_eq!(
+        state.merge_permanent_excludes(&existing),
+        vec![
+            "kernel-custom".to_string(),
+            "driver-git".to_string(),
+            "pkg2".to_string(),
+        ]
+    );
+}
+
+#[test]
+fn test_merge_permanent_excludes_preserves_all_when_no_updates() {
+    let existing = vec!["kernel-custom".to_string(), "driver-git".to_string()];
+    let mut state = AppState::new_loading();
+    state.set_no_updates();
+
+    assert_eq!(state.merge_permanent_excludes(&existing), existing);
 }

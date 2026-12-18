@@ -32,6 +32,57 @@ pub enum ScanMessage {
     Complete(Vec<Package>),
 }
 
+struct TerminalGuard {
+    terminal: Terminal<CrosstermBackend<io::Stdout>>,
+    restored: bool,
+}
+
+impl TerminalGuard {
+    fn enter() -> io::Result<Self> {
+        enable_raw_mode()?;
+        let mut stdout = io::stdout();
+        if let Err(err) = execute!(stdout, EnterAlternateScreen) {
+            let _ = disable_raw_mode();
+            return Err(err);
+        }
+        let backend = CrosstermBackend::new(stdout);
+        match Terminal::new(backend) {
+            Ok(terminal) => Ok(Self {
+                terminal,
+                restored: false,
+            }),
+            Err(err) => {
+                let _ = disable_raw_mode();
+                let mut stdout = io::stdout();
+                let _ = execute!(stdout, LeaveAlternateScreen);
+                Err(err)
+            },
+        }
+    }
+
+    fn terminal_mut(&mut self) -> &mut Terminal<CrosstermBackend<io::Stdout>> {
+        &mut self.terminal
+    }
+
+    fn restore(mut self) -> io::Result<()> {
+        self.restored = true;
+        disable_raw_mode()?;
+        execute!(self.terminal.backend_mut(), LeaveAlternateScreen)?;
+        self.terminal.show_cursor()?;
+        Ok(())
+    }
+}
+
+impl Drop for TerminalGuard {
+    fn drop(&mut self) {
+        if !self.restored {
+            let _ = disable_raw_mode();
+            let _ = execute!(self.terminal.backend_mut(), LeaveAlternateScreen);
+            let _ = self.terminal.show_cursor();
+        }
+    }
+}
+
 /// Runs the TUI with async scanning and returns the user's selected action and final state.
 ///
 /// # Errors
@@ -41,11 +92,7 @@ pub fn run_tui_with_scan(
     config: &Config,
     has_paru: bool,
 ) -> io::Result<(Option<UIEvent>, AppState)> {
-    enable_raw_mode()?;
-    let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen)?;
-    let backend = CrosstermBackend::new(stdout);
-    let mut terminal = Terminal::new(backend)?;
+    let mut guard = TerminalGuard::enter()?;
 
     let mut state = AppState::new_loading();
 
@@ -53,7 +100,7 @@ pub fn run_tui_with_scan(
     let cancel_flag = Arc::new(AtomicBool::new(false));
     let scan_handle = start_scan_thread(tx, has_paru, Arc::clone(&cancel_flag));
 
-    let result = run_app_with_loading(&mut terminal, &mut state, rx, config);
+    let result = run_app_with_loading(guard.terminal_mut(), &mut state, rx, config);
 
     // Signal thread to stop if still running
     cancel_flag.store(true, Ordering::Relaxed);
@@ -63,9 +110,7 @@ pub fn run_tui_with_scan(
         eprintln!("Warning: Scan thread panicked during execution.");
     }
 
-    disable_raw_mode()?;
-    execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
-    terminal.show_cursor()?;
+    guard.restore()?;
 
     result.map(|event| (event, state))
 }
@@ -268,17 +313,11 @@ fn run_app_with_loading(
 ///
 /// Returns an I/O error if terminal operations fail.
 pub fn run_tui_for_confirmation(state: &mut AppState) -> io::Result<Option<UIEvent>> {
-    enable_raw_mode()?;
-    let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen)?;
-    let backend = CrosstermBackend::new(stdout);
-    let mut terminal = Terminal::new(backend)?;
+    let mut guard = TerminalGuard::enter()?;
 
-    let result = run_modal_loop(&mut terminal, state);
+    let result = run_modal_loop(guard.terminal_mut(), state);
 
-    disable_raw_mode()?;
-    execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
-    terminal.show_cursor()?;
+    guard.restore()?;
 
     result
 }
@@ -290,10 +329,7 @@ enum ModalResult {
     IgnoreKey,
 }
 
-fn handle_dependency_warning_modal(
-    state: &mut AppState,
-    key_code: KeyCode,
-) -> ModalResult {
+fn handle_dependency_warning_modal(state: &mut AppState, key_code: KeyCode) -> ModalResult {
     match key_code {
         KeyCode::Char('y') => {
             state.toggle_dependency_warning();

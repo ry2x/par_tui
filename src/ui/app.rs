@@ -177,12 +177,39 @@ impl AppState {
 
     /// Returns a list of permanently ignored package names.
     #[must_use]
+    #[allow(dead_code)]
     pub fn get_permanent_excludes(&self) -> Vec<String> {
         self.packages
             .iter()
             .filter(|item| item.is_permanently_ignored)
             .map(|item| item.package.name.clone())
             .collect()
+    }
+
+    /// Merges current TUI permanent exclude selections with previously saved exclusions.
+    ///
+    /// Preserves exclusions for packages that did not have available updates in this session,
+    /// removes packages that were explicitly un-excluded in the TUI, and appends newly excluded ones.
+    #[must_use]
+    pub fn merge_permanent_excludes(&self, existing: &[String]) -> Vec<String> {
+        let mut merged: Vec<String> = existing
+            .iter()
+            .filter(|pkg_name| {
+                self.packages
+                    .iter()
+                    .find(|item| &item.package.name == *pkg_name)
+                    .is_none_or(|item| item.is_permanently_ignored)
+            })
+            .cloned()
+            .collect();
+
+        for item in &self.packages {
+            if item.is_permanently_ignored && !merged.contains(&item.package.name) {
+                merged.push(item.package.name.clone());
+            }
+        }
+
+        merged
     }
 
     /// Returns package statistics: (`official_count`, `aur_count`, `ignored_count`).

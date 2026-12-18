@@ -86,13 +86,17 @@ pub fn run_paru_query_aur() -> Result<String, CommandError> {
         .output()
         .map_err(|e| CommandError::ExecutionFailed(e.to_string()))?;
 
-    if !output.status.success() {
-        return Err(CommandError::ExecutionFailed(
-            String::from_utf8_lossy(&output.stderr).to_string(),
-        ));
+    if output.status.success() {
+        return Ok(String::from_utf8_lossy(&output.stdout).to_string());
     }
 
-    Ok(String::from_utf8_lossy(&output.stdout).to_string())
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    // Exit code 1 with empty stderr means no AUR updates are available (not an error)
+    if output.status.code() == Some(1) && stderr.trim().is_empty() {
+        return Ok(String::new());
+    }
+
+    Err(CommandError::ExecutionFailed(stderr.to_string()))
 }
 
 /// Checks if a command exists in PATH using `which`.
@@ -101,19 +105,19 @@ pub fn check_command_exists(command: &str) -> bool {
     Command::new("which")
         .arg(command)
         .output()
-        .map(|output| output.status.success())
-        .unwrap_or(false)
+        .is_ok_and(|output| output.status.success())
 }
 
 /// Gets the list of packages that depend on the specified package.
 ///
-/// Uses `pacman -Qi <package>` to retrieve the "Required By" field.
+/// Uses `pacman -Qi <package>` with `LC_ALL=C` to retrieve the "Required By" field reliably.
 ///
 /// # Errors
 ///
 /// Returns `CommandError::ExecutionFailed` if the command fails or package is not found.
 pub fn get_package_required_by(package: &str) -> Result<String, CommandError> {
     let output = Command::new("pacman")
+        .env("LC_ALL", "C")
         .args(["-Qi", package])
         .output()
         .map_err(|e| CommandError::ExecutionFailed(e.to_string()))?;
