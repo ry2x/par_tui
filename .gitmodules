@@ -1,0 +1,6 @@
+[submodule "PKGBUILD/par_tui"]
+	path = PKGBUILD/par_tui
+	url = ssh://aur@aur.archlinux.org/par_tui.git
+[submodule "PKGBUILD/par_tui-bin"]
+	path = PKGBUILD/par_tui-bin
+	url = ssh://aur@aur.archlinux.org/par_tui-bin.git
